@@ -26,6 +26,7 @@ import difflib
 from google.api_core import exceptions as google_exceptions
 from vertexai.generative_models import GenerativeModel, GenerationConfig, Part
 from google.cloud import speech
+from ..timeline_parser import parse_timeline_line
 
 logger = logging.getLogger(__name__)
 
@@ -807,26 +808,9 @@ Original transcript:
             # Parse timeline from response
             scenes = []
             for line in response.text.strip().split('\n'):
-                line = line.strip()
-                # Skip headers, examples, and non-data lines
-                if ':' in line and not line.startswith(('#', 'Example', 'Focus', '-')):
-                    try:
-                        parts = line.split(':', 1)
-                        if len(parts) == 2:
-                            ts_str = parts[0].strip()
-                            desc = parts[1].strip()
-
-                            # Extract numeric timestamp (handles "0.0s" or "0.0" or "0:00")
-                            ts_match = re.search(r'(\d+\.?\d*)', ts_str)
-                            if ts_match:
-                                timestamp = float(ts_match.group(1))
-                                scenes.append({
-                                    'timestamp': timestamp,
-                                    'description': f"[NATIVE] {desc}"  # Tag for tracking
-                                })
-                    except Exception as parse_error:
-                        logger.debug(f"Skipping line (parse error): {line}")
-                        continue
+                scene = parse_timeline_line(line)
+                if scene is not None:
+                    scenes.append(scene)
 
             logger.info(f"✅ Native analysis: {len(scenes)} scenes extracted")
             return scenes
